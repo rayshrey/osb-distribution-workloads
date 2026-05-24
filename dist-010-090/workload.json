@@ -1,0 +1,146 @@
+{% import "benchmark.helpers" as benchmark with context %}
+{
+  "version": 2,
+  "description": "Synthetic workload: 10% text / 90% numeric (101 fields total, mandatory @timestamp). Pluggable-dataformat compatible.",
+  "indices": [
+    {
+      "name": "dist-010-090",
+      "body": "index.json"
+    }
+  ],
+  "corpora": [
+    {
+      "name": "dist-010-090",
+      "documents": [
+        {
+          "source-file": "documents.json.gz",
+          "document-count": 10000000,
+          "compressed-bytes": 5610003533
+        }
+      ]
+    }
+  ],
+  "operations": [
+    { "name": "delete-index", "operation-type": "delete-index" },
+    { "name": "create-index", "operation-type": "create-index" },
+    { "name": "check-cluster-health", "operation-type": "cluster-health", "request-params": { "wait_for_status": "{{ cluster_health | default('green') }}" }, "retry-until-success": true },
+    { "name": "index-append", "operation-type": "bulk", "bulk-size": {{ bulk_size | default(5000) }}, "ingest-percentage": {{ ingest_percentage | default(100) }} },
+    { "name": "refresh", "operation-type": "refresh" },
+    { "name": "force-merge", "operation-type": "force-merge", "request-timeout": 7200 },
+    { "name": "refresh-after-force-merge", "operation-type": "refresh" },
+    { "name": "wait-until-merges-finish", "operation-type": "index-stats", "index": "_all", "condition": { "path": "_all.total.merges.current", "expected-value": 0 }, "retry-until-success": true, "include-in-reporting": false }
+  ],
+  "test_procedures": [
+    {
+      "name": "append-no-sort",
+      "description": "Ingest without index sorting or pluggable dataformat",
+      "default": true,
+      "schedule": [
+        { "operation": "delete-index" },
+        { "operation": "create-index" },
+        { "operation": "check-cluster-health" },
+        { "operation": "index-append", "warmup-time-period": {{ warmup_time_period | default(120) }}, "clients": {{ bulk_indexing_clients | default(8) }}, "ignore-response-error-level": "{{ error_level | default('non-fatal') }}" },
+        { "operation": "refresh" },
+        { "operation": "force-merge" },
+        { "operation": "refresh-after-force-merge" },
+        { "operation": "wait-until-merges-finish" }
+      ]
+    },
+    {
+      "name": "append-sorted",
+      "description": "Ingest with index sorting on @timestamp (no pluggable dataformat)",
+      "default": false,
+      "parameters": {
+        "index_sort": true
+      },
+      "schedule": [
+        { "operation": "delete-index" },
+        { "operation": "create-index" },
+        { "operation": "check-cluster-health" },
+        { "operation": "index-append", "warmup-time-period": {{ warmup_time_period | default(120) }}, "clients": {{ bulk_indexing_clients | default(8) }}, "ignore-response-error-level": "{{ error_level | default('non-fatal') }}" },
+        { "operation": "refresh" },
+        { "operation": "force-merge" },
+        { "operation": "refresh-after-force-merge" },
+        { "operation": "wait-until-merges-finish" }
+      ]
+    },
+    {
+      "name": "append-parquet-only-sorted",
+      "description": "Ingest with sorted index + pluggable dataformat (parquet only, no secondary)",
+      "default": false,
+      "parameters": {
+        "index_sort": true,
+        "pluggable_dataformat": true,
+        "secondary_data_format": "none"
+      },
+      "schedule": [
+        { "operation": "delete-index" },
+        { "operation": "create-index" },
+        { "operation": "check-cluster-health" },
+        { "operation": "index-append", "warmup-time-period": {{ warmup_time_period | default(120) }}, "clients": {{ bulk_indexing_clients | default(8) }}, "ignore-response-error-level": "{{ error_level | default('non-fatal') }}" },
+        { "operation": "refresh" },
+        { "operation": "force-merge" },
+        { "operation": "refresh-after-force-merge" },
+        { "operation": "wait-until-merges-finish" }
+      ]
+    },
+    {
+      "name": "append-parquet-only-unsorted",
+      "description": "Ingest without sorting + pluggable dataformat (parquet only, no secondary)",
+      "default": false,
+      "parameters": {
+        "pluggable_dataformat": true,
+        "secondary_data_format": "none"
+      },
+      "schedule": [
+        { "operation": "delete-index" },
+        { "operation": "create-index" },
+        { "operation": "check-cluster-health" },
+        { "operation": "index-append", "warmup-time-period": {{ warmup_time_period | default(120) }}, "clients": {{ bulk_indexing_clients | default(8) }}, "ignore-response-error-level": "{{ error_level | default('non-fatal') }}" },
+        { "operation": "refresh" },
+        { "operation": "force-merge" },
+        { "operation": "refresh-after-force-merge" },
+        { "operation": "wait-until-merges-finish" }
+      ]
+    },
+    {
+      "name": "append-parquet-lucene-sorted",
+      "description": "Ingest with sorted index + pluggable dataformat (parquet primary + lucene secondary)",
+      "default": false,
+      "parameters": {
+        "index_sort": true,
+        "pluggable_dataformat": true,
+        "secondary_data_format": "lucene"
+      },
+      "schedule": [
+        { "operation": "delete-index" },
+        { "operation": "create-index" },
+        { "operation": "check-cluster-health" },
+        { "operation": "index-append", "warmup-time-period": {{ warmup_time_period | default(120) }}, "clients": {{ bulk_indexing_clients | default(8) }}, "ignore-response-error-level": "{{ error_level | default('non-fatal') }}" },
+        { "operation": "refresh" },
+        { "operation": "force-merge" },
+        { "operation": "refresh-after-force-merge" },
+        { "operation": "wait-until-merges-finish" }
+      ]
+    },
+    {
+      "name": "append-parquet-lucene-unsorted",
+      "description": "Ingest without sorting + pluggable dataformat (parquet primary + lucene secondary)",
+      "default": false,
+      "parameters": {
+        "pluggable_dataformat": true,
+        "secondary_data_format": "lucene"
+      },
+      "schedule": [
+        { "operation": "delete-index" },
+        { "operation": "create-index" },
+        { "operation": "check-cluster-health" },
+        { "operation": "index-append", "warmup-time-period": {{ warmup_time_period | default(120) }}, "clients": {{ bulk_indexing_clients | default(8) }}, "ignore-response-error-level": "{{ error_level | default('non-fatal') }}" },
+        { "operation": "refresh" },
+        { "operation": "force-merge" },
+        { "operation": "refresh-after-force-merge" },
+        { "operation": "wait-until-merges-finish" }
+      ]
+    }
+  ]
+}
